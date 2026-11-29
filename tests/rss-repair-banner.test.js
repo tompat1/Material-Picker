@@ -142,6 +142,6 @@ test("clicking edit on a dead feed displays the inline URL replacement form", ()
   assert.match(bannerNode.innerHTML, /data-repair-form="feed-2"/);
   assert.match(bannerNode.innerHTML, /data-repair-input="feed-2"/);
   assert.match(bannerNode.innerHTML, /value="https:\/\/toucharcade\.com\/feed"/);
-  assert.match(bannerNode.innerHTML, /Test &amp; Save/);
+  assert.match(bannerNode.innerHTML, /Test & Save/);
   assert.match(bannerNode.innerHTML, /data-cancel-edit-url/);
 });

@@ -731,6 +731,104 @@ test("desktop feeds repair banner is a compact notification and does not cover t
   await expect(page.locator(".feed-row").first()).toBeVisible();
 });
 
+test("dead feed in repair banner allows editing url, testing and saving a replacement feed", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("material-picker:feeds", JSON.stringify({
+      feeds: [
+        { id: "dead-1", title: "TouchArcade", url: "https://dead.example/feed", folderIds: [], status: "dead" },
+      ],
+      folders: [],
+      favoriteFolderIds: [],
+      items: [],
+      read: {},
+      archived: {},
+      starred: {},
+    }));
+  });
+
+  await page.goto("/");
+  await page.locator("#desk-feeds").evaluate((input) => {
+    input.checked = true;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  const banner = page.locator("#feedsRepairBanner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("Could not resolve TouchArcade");
+
+  const editBtn = banner.locator("[data-edit-feed-url='dead-1']");
+  const removeBtn = banner.locator("[data-delete-feed='dead-1']");
+  await expect(editBtn).toBeVisible();
+  await expect(editBtn).toHaveText("Edit URL");
+  await expect(removeBtn).toBeVisible();
+
+  // Click Edit URL to display inline input form
+  await editBtn.click();
+  const input = banner.locator("[data-repair-input='dead-1']");
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue("https://dead.example/feed");
+
+  const cancelBtn = banner.locator("[data-cancel-edit-url]");
+  await expect(cancelBtn).toBeVisible();
+
+  // Cancel reverts back to normal row
+  await cancelBtn.click();
+  await expect(input).not.toBeVisible();
+  await expect(editBtn).toBeVisible();
+
+  // Open edit again
+  await editBtn.click();
+  await expect(input).toBeVisible();
+
+  // Test failed load first
+  await page.route("**/api/rss?*invalid*", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ ok: false, error: "The feed could not be loaded." }),
+  }));
+  await input.fill("https://invalid.example/feed");
+  const submitBtn = banner.locator(".feeds-repair-test-btn");
+  await submitBtn.click();
+
+  const errorMsg = banner.locator(".feeds-repair-edit-error");
+  await expect(errorMsg).toBeVisible();
+  await expect(errorMsg).toContainText("The feed could not be loaded");
+
+  // Mock valid RSS feed endpoint
+  await page.route("**/api/rss?*fresh*", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      ok: true,
+      kind: "feed",
+      feed: {
+        title: "TouchArcade Fresh",
+        url: "https://fresh.example/feed",
+        items: [{
+          id: "fresh-1",
+          title: "Fresh TouchArcade Post",
+          link: "https://fresh.example/post-1",
+          publishedAt: new Date().toISOString(),
+          summary: "Fresh article content.",
+        }],
+      },
+    }),
+  }));
+
+  await input.fill("https://fresh.example/feed");
+  await submitBtn.click();
+
+  // Banner should now be hidden since dead feed was successfully repaired
+  await expect(banner).toBeHidden();
+
+  // Verify the saved state updated the feed's status to healthy and added the item
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("material-picker:feeds") || "{}"));
+  const feed = stored.feeds.find((f) => f.id === "dead-1");
+  expect(feed.url).toBe("https://fresh.example/feed");
+  expect(feed.status).toBeUndefined();
+});
+
+
 
 
 
