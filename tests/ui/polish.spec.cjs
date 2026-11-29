@@ -680,5 +680,57 @@ test("sharing works for both feed posts and video posts", async ({ page }) => {
   expect(calls[2].title).toBe("Mariah Carey blir Barbie igen");
 });
 
+test("desktop feeds repair banner is a compact notification and does not cover the feed river", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("material-picker:feeds", JSON.stringify({
+      feeds: [
+        { id: "feed-1", title: "TouchArcade", url: "https://toucharcade.example/feed", folderIds: [], status: "broken" },
+        { id: "feed-2", title: "MacRumors", url: "https://macrumors.example/feed", folderIds: [] },
+      ],
+      folders: [],
+      favoriteFolderIds: [],
+      items: [{
+        id: "post-1",
+        feedId: "feed-2",
+        title: "Apple News Update",
+        link: "https://macrumors.example/story",
+        publishedAt: "2026-11-30T00:00:00Z",
+        summary: "Latest stories from today.",
+      }],
+      read: {},
+      archived: {},
+      starred: {},
+    }));
+  });
+
+  await page.goto("/");
+  await page.locator("#desk-feeds").evaluate((input) => {
+    input.checked = true;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  const banner = page.locator("#feedsRepairBanner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("Some feeds need a new address");
+  await expect(banner).toContainText("TouchArcade");
+
+  const bannerBox = await banner.boundingBox();
+  // Banner should be a compact notification panel (under 160px tall), NOT covering the whole window
+  expect(bannerBox.height).toBeLessThan(160);
+  expect(bannerBox.width).toBeLessThanOrEqual(640);
+
+  // The feed river below the banner should be visible and have plenty of vertical room
+  const river = page.locator("#feedRiver");
+  await expect(river).toBeVisible();
+  const riverBox = await river.boundingBox();
+  expect(riverBox.height).toBeGreaterThan(400);
+
+  // The feed posts inside the river must be visible
+  await expect(page.locator(".feed-row").first()).toBeVisible();
+});
+
+
 
 

@@ -9007,13 +9007,33 @@ label.cms-image-choose {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.feeds-repair-banner,
+.feeds-repair-banner {
+  display: block;
+  position: static;
+  width: 100%;
+  max-width: min(620px, 100%);
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: auto;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+  font-size: 0.85rem;
+  pointer-events: auto;
+}
+
 .feeds-status.is-warn {
   display: block;
   position: static;
   width: 100%;
   box-sizing: border-box;
-  flex-basis: 100%;
+  flex: 0 0 auto;
   height: auto;
   margin: 0.35rem 0 0.6rem;
   padding: 0.6rem 0.75rem;
@@ -9022,7 +9042,6 @@ label.cms-image-choose {
   color: var(--ink);
   font-size: 0.85rem;
   pointer-events: auto;
-  flex-shrink: 0;
 }
 
 .feeds-repair-banner[hidden],
