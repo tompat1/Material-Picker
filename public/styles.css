@@ -9074,6 +9074,67 @@ label.cms-image-choose {
   min-width: 0;
 }
 
+.feeds-repair li.is-editing {
+  display: block;
+  padding: 0.25rem 0;
+}
+
+.feeds-repair-edit-form {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.feeds-repair-edit-header {
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.feeds-repair-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.feeds-repair-edit-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 2rem;
+  padding: 0 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 0.82rem/1.2 var(--sans);
+  outline: none;
+}
+
+.feeds-repair-edit-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.feeds-repair-edit-error {
+  margin: 0.1rem 0 0;
+  color: #ff6b6b;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.feeds-repair-test-btn {
+  background: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  border-color: var(--accent) !important;
+  font-weight: 650 !important;
+  white-space: nowrap;
+}
+
+.feeds-repair-test-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .feeds-repair button,
 .feeds-feed-resolve {
   height: 1.85rem;

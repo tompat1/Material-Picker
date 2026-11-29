@@ -1034,6 +1034,47 @@ function setFeedHealth(feed, status) {
 }
 
 let feedStatusTimer = 0;
+let editingRepairFeedId = null;
+let repairEditErrorMessage = "";
+let isTestingRepairUrl = false;
+
+async function submitRepairFeedUrl(feedId, rawUrl) {
+  const feed = feedRecord(feedId);
+  if (!feed) return;
+  const url = String(rawUrl || "").trim();
+  if (!url) {
+    repairEditErrorMessage = "Please enter an RSS feed or website address.";
+    paintFeedHealth();
+    return;
+  }
+  isTestingRepairUrl = true;
+  repairEditErrorMessage = "";
+  paintFeedHealth();
+
+  try {
+    const found = await tryLoadFeed(url);
+    if (!found || !Array.isArray(found.items)) {
+      throw new Error("Could not find a valid RSS feed at that address.");
+    }
+    storeFeed(found, { feedId: feed.id, title: feed.title });
+    setFeedHealth(feed, "ok");
+    editingRepairFeedId = null;
+    isTestingRepairUrl = false;
+    repairEditErrorMessage = "";
+    saveFeedState();
+    setFeedStatus(`Updated ${feed.title} to working RSS feed.`);
+    renderFeeds();
+  } catch (err) {
+    isTestingRepairUrl = false;
+    repairEditErrorMessage = err?.message || "Could not find a valid RSS feed at that address.";
+    paintFeedHealth();
+    const input = document.querySelector(`[data-repair-input="${CSS.escape(feedId)}"]`);
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+}
 
 function paintFeedHealth(message = "") {
   const banner = document.querySelector("#feedsRepairBanner");
@@ -1043,25 +1084,65 @@ function paintFeedHealth(message = "") {
   if (!broken.length && !dead.length) {
     banner.innerHTML = "";
     banner.hidden = true;
+    editingRepairFeedId = null;
+    repairEditErrorMessage = "";
     return;
+  }
+  if (editingRepairFeedId && !dead.some((f) => f.id === editingRepairFeedId) && !broken.some((f) => f.id === editingRepairFeedId)) {
+    editingRepairFeedId = null;
+    repairEditErrorMessage = "";
   }
   if (feedStatusTimer) return;
   const lead = message
     || (broken.length
       ? "Some feeds need a new address. Resolve the ones that are still alive, or remove the rest."
-      : "These feeds look dead. Remove them from your list.");
-  const rows = [
-    ...broken.map((feed) => `<li>
+      : "These feeds look dead. Remove them or update their address.");
+  const renderRow = (feed, isDeadState = false) => {
+    if (editingRepairFeedId === feed.id) {
+      return `<li class="${isDeadState ? "is-dead " : ""}is-editing" data-repair-feed-id="${escapeFeedText(feed.id)}">
+        <form class="feeds-repair-edit-form" data-repair-form="${escapeFeedText(feed.id)}">
+          <div class="feeds-repair-edit-header">
+            <span>Enter new RSS feed or website address for <strong>${escapeFeedText(feed.title)}</strong>:</span>
+          </div>
+          <div class="feeds-repair-edit-row">
+            <input
+              type="url"
+              class="feeds-repair-edit-input"
+              data-repair-input="${escapeFeedText(feed.id)}"
+              value="${escapeFeedText(feed.url || "")}"
+              placeholder="https://example.com/feed"
+              required
+              ${isTestingRepairUrl ? "disabled" : ""}
+            />
+            <button type="submit" class="feeds-repair-test-btn" ${isTestingRepairUrl ? "disabled" : ""}>
+              ${isTestingRepairUrl ? "Testing…" : "Test & Save"}
+            </button>
+            <button type="button" data-cancel-edit-url ${isTestingRepairUrl ? "disabled" : ""}>Cancel</button>
+          </div>
+          ${repairEditErrorMessage ? `<p class="feeds-repair-edit-error" role="alert">${escapeFeedText(repairEditErrorMessage)}</p>` : ""}
+        </form>
+      </li>`;
+    }
+    if (isDeadState) {
+      return `<li class="is-dead">
+        <span>Could not resolve ${escapeFeedText(feed.title)} — remove or update address</span>
+        <button type="button" data-edit-feed-url="${escapeFeedText(feed.id)}">Edit URL</button>
+        <button type="button" data-delete-feed="${escapeFeedText(feed.id)}">Remove</button>
+      </li>`;
+    }
+    return `<li>
       <span>${escapeFeedText(feed.title)}</span>
       <button type="button" data-resolve-feed="${escapeFeedText(feed.id)}">Resolve</button>
+      <button type="button" data-edit-feed-url="${escapeFeedText(feed.id)}">Edit URL</button>
       <button type="button" data-delete-feed="${escapeFeedText(feed.id)}">Remove</button>
-    </li>`),
-    ...dead.map((feed) => `<li class="is-dead">
-      <span>Could not resolve ${escapeFeedText(feed.title)} — remove this subscription</span>
-      <button type="button" data-delete-feed="${escapeFeedText(feed.id)}">Remove</button>
-    </li>`),
+    </li>`;
+  };
+
+  const rows = [
+    ...broken.map((feed) => renderRow(feed, false)),
+    ...dead.map((feed) => renderRow(feed, true)),
   ];
-  if (broken.length > 1) {
+  if (broken.length > 1 && !editingRepairFeedId) {
     rows.push(`<li class="feeds-repair-all"><button type="button" data-resolve-all>Resolve all</button></li>`);
   }
   banner.innerHTML = `<p>${escapeFeedText(lead)}</p><ul class="feeds-repair">${rows.join("")}</ul>`;
@@ -3238,6 +3319,25 @@ function bindFeedsDesk() {
       void task;
       return;
     }
+    const editUrl = event.target.closest("[data-edit-feed-url]");
+    if (editUrl) {
+      editingRepairFeedId = editUrl.dataset.editFeedUrl;
+      repairEditErrorMessage = "";
+      paintFeedHealth();
+      const input = document.querySelector(`[data-repair-input="${CSS.escape(editingRepairFeedId)}"]`);
+      if (input) {
+        input.focus();
+        input.select();
+      }
+      return;
+    }
+    const cancelEdit = event.target.closest("[data-cancel-edit-url]");
+    if (cancelEdit) {
+      editingRepairFeedId = null;
+      repairEditErrorMessage = "";
+      paintFeedHealth();
+      return;
+    }
     const deleteButton = event.target.closest("[data-delete-feeds]");
     if (deleteButton) {
       deleteSelectedFeeds();
@@ -3397,6 +3497,17 @@ function bindFeedsDesk() {
         }, share);
       }
       return;
+    }
+  });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target.closest("[data-repair-form]");
+    if (!form) return;
+    event.preventDefault();
+    const feedId = form.dataset.repairForm;
+    const input = form.querySelector(`[data-repair-input="${CSS.escape(feedId)}"]`);
+    if (input) {
+      void submitRepairFeedUrl(feedId, input.value);
     }
   });
 

@@ -72,6 +72,10 @@ function createFeedsContext({ initialFeeds = [] } = {}) {
       state: feedState,
       getStatusNode: () => document.querySelector("#feedsStatus"),
       getBannerNode: () => document.querySelector("#feedsRepairBanner"),
+      startEdit: (id) => {
+        editingRepairFeedId = id;
+        paintFeedHealth();
+      },
     };
   `, context);
 
@@ -100,6 +104,7 @@ test("broken feeds render into feedsRepairBanner and not into feedsStatus in the
   assert.match(bannerNode.innerHTML, /Apple News Podcast/);
   assert.match(bannerNode.innerHTML, /The Games/);
   assert.match(bannerNode.innerHTML, /data-resolve-feed="feed-1"/);
+  assert.match(bannerNode.innerHTML, /data-edit-feed-url="feed-2"/);
   assert.match(bannerNode.innerHTML, /data-delete-feed="feed-2"/);
 });
 
@@ -115,4 +120,28 @@ test("when all feeds are healthy feedsRepairBanner is hidden and empty", () => {
   const bannerNode = harness.getBannerNode();
   assert.equal(bannerNode.hidden, true);
   assert.equal(bannerNode.innerHTML, "");
+});
+
+test("clicking edit on a dead feed displays the inline URL replacement form", () => {
+  const harness = createFeedsContext({
+    initialFeeds: [
+      { id: "feed-2", title: "TouchArcade", url: "https://toucharcade.com/feed", status: "dead" },
+    ],
+  });
+
+  harness.paintFeedHealth();
+  const bannerNode = harness.getBannerNode();
+
+  // Initially shows TouchArcade with Edit URL and Remove buttons
+  assert.match(bannerNode.innerHTML, /Could not resolve TouchArcade/);
+  assert.match(bannerNode.innerHTML, /data-edit-feed-url="feed-2"/);
+  assert.match(bannerNode.innerHTML, /data-delete-feed="feed-2"/);
+
+  // Switch to editing state
+  harness.startEdit("feed-2");
+  assert.match(bannerNode.innerHTML, /data-repair-form="feed-2"/);
+  assert.match(bannerNode.innerHTML, /data-repair-input="feed-2"/);
+  assert.match(bannerNode.innerHTML, /value="https:\/\/toucharcade\.com\/feed"/);
+  assert.match(bannerNode.innerHTML, /Test &amp; Save/);
+  assert.match(bannerNode.innerHTML, /data-cancel-edit-url/);
 });
